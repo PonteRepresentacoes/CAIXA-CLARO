@@ -272,8 +272,8 @@ function parseDate(v){
 }
 function download(blobData,filename){
   return claudeDL().then(dl=>{
-    if(!dl){ try{ const tp=/\.json$/.test(filename)?'application/json':/\.csv$/.test(filename)?'text/csv;charset=utf-8':'application/octet-stream'; const u=URL.createObjectURL(new Blob([blobData],{type:tp})); const an=document.createElement('a'); an.href=u; an.download=filename; document.body.append(an); an.click(); an.remove(); setTimeout(()=>URL.revokeObjectURL(u),3000); aviso('Arquivo gerado: '+filename); }catch(e){ aviso('Não foi possível gerar o arquivo.'); } return null; }
-    return dl.save({filename,data:blobData}).then(()=>aviso('Arquivo pronto: '+filename)).catch(e=>{ if(e&&e.code==='declined')return; aviso('Não foi possível salvar o arquivo ('+((e&&e.code)||'erro')+').'); });
+    if(!dl){ try{ const tp=/\.json$/.test(filename)?'application/json':/\.csv$/.test(filename)?'text/csv;charset=utf-8':'application/octet-stream'; const u=URL.createObjectURL(new Blob([blobData],{type:tp})); const an=document.createElement('a'); an.href=u; an.download=filename; document.body.append(an); an.click(); an.remove(); setTimeout(()=>URL.revokeObjectURL(u),3000); aviso('Arquivo gerado: '+filename); return true; }catch(e){ aviso('Não foi possível gerar o arquivo.'); return false; } }
+    return dl.save({filename,data:blobData}).then(()=>{aviso('Arquivo pronto: '+filename);return true;}).catch(e=>{ if(e&&e.code==='declined')return false; aviso('Não foi possível salvar o arquivo ('+((e&&e.code)||'erro')+').'); return false; });
   });
 }
 let _dl; function claudeDL(){ if(!_dl){ try{ _dl=(window.claude&&window.claude.use)?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);}catch(e){_dl=Promise.resolve(null);} } return _dl; }
@@ -469,6 +469,7 @@ function render(){
   if(!S){ root.append(viewBoasVindas()); return; }
   const main=h('main',null);
   if(persist&&!persist.db&&!persist.ls) main.append(h('div',{class:'note'},'Este navegador não permite guardar dados aqui. O que você lançar vale só até fechar a página. Use Ajustes › Fazer backup para guardar uma cópia.'));
+  const ab=avisoBackup(); if(ab) main.append(ab);
   const v={painel:viewPainel,lanc:viewLanc,importar:viewImportar,titulos:viewTitulos,rel:viewRel,cats:viewCats,contas:viewContas,ajustes:viewAjustes}[view]||viewPainel;
   main.append(v());
   root.append(h('div',{class:'app'},h('div',null,h('div',{class:'brand'},marca(),marcaNome()),h('div',{class:'who'},(S.perfil.tipo==='empresa'?'Empresa: ':'')+S.perfil.nome),
@@ -825,6 +826,12 @@ function modalConta(c,aoSalvar){
   abrirModal(novo?'Nova conta':'Editar conta',h('div',{class:'form'},campo('Nome',nome),campo('Banco',banco),campo('Tipo',tpS),campo('Saldo atual da conta (R$)',sd)),rod);
 }
 
+async function fazerBackup(){ const ok=await download(JSON.stringify(S,null,1),'caixa-claro-backup-'+hojeISO()+'.json'); if(ok){ S.ultBackup=hojeISO(); salvar(); render(); } }
+function avisoBackup(){
+  if(!S||!S.lanc.length) return null; const hj=hojeISO(); if(S.lembrarAte&&S.lembrarAte>hj) return null;
+  const u=S.ultBackup; if(u&&diasEntre(u,hj)<7) return null;
+  return h('div',{class:'note'},u?'Seu último backup foi há '+diasEntre(u,hj)+' dias. ':'Você ainda não fez backup dos seus dados. ','Eles ficam só neste navegador e podem se perder se ele for limpo. ',h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'btn sm pri',onclick:fazerBackup},'Fazer backup agora'),h('button',{class:'btn sm',onclick:()=>{S.lembrarAte=addDias(hj,2);salvar();render();}},'Lembrar em 2 dias')));
+}
 /* ============ ajustes ============ */
 function viewAjustes(){
   const el=h('div',null,h('h1',null,'Ajustes'),h('p',{class:'sub'},'Seus dados ficam guardados só neste navegador, neste aparelho. Ninguém mais vê.'));
@@ -832,8 +839,8 @@ function viewAjustes(){
   const tema=h('select',{onchange:e=>{S.tema=e.target.value;salvar();render();}},opts([['auto','Automático'],['light','Claro'],['dark','Escuro']],S.tema||'auto'));
   el.append(h('div',{class:'card'},h('h2',null,'Perfil'),h('div',{class:'form'},campo(S.perfil.tipo==='empresa'?'Nome da empresa':'Seu nome',nome),campo('Aparência',tema))));
   const bk=h('input',{type:'file',accept:'.json,application/json',style:{display:'none'},onchange:async e=>{ const f=e.target.files[0]; if(!f)return; try{ const j=JSON.parse(await f.text()); if(!Array.isArray(j.lanc)||!Array.isArray(j.contas)||!j.contas.length) throw 0; pendente=j; render(); }catch(err){ aviso('Esse arquivo não parece um backup do Caixa Claro.'); } }});
-  const box=h('div',{class:'card'},h('h2',null,'Backup'),h('p',{class:'hint',style:{marginTop:0}},'Se você limpar os dados do navegador, tudo some. Guarde uma cópia de vez em quando e use para levar seus dados a outro aparelho.'),
-    h('div',{class:'row'},h('button',{class:'btn pri',onclick:()=>download(JSON.stringify(S,null,1),'caixa-claro-backup-'+hojeISO()+'.json')},'Fazer backup'),h('button',{class:'btn',onclick:()=>bk.click()},'Restaurar de um backup')),bk);
+  const box=h('div',{class:'card'},h('h2',null,'Backup'),h('p',{class:'hint',style:{marginTop:0}},'Se você limpar os dados do navegador, tudo some. Guarde uma cópia de vez em quando e use para levar seus dados a outro aparelho. Último backup: '+(S.ultBackup?fmtData(S.ultBackup):'nunca')+'.'),
+    h('div',{class:'row'},h('button',{class:'btn pri',onclick:fazerBackup},'Fazer backup'),h('button',{class:'btn',onclick:()=>bk.click()},'Restaurar de um backup')),bk);
   if(pendente) box.append(h('div',{class:'note',style:{marginTop:'12px',marginBottom:0}},'Este backup tem '+pendente.lanc.length+' lançamento(s) e '+pendente.contas.length+' conta(s). Restaurar substitui tudo o que há aqui agora. ',h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'btn sm pri',onclick:()=>{S=pendente;pendente=null;S.ultImport=S.ultImport||[];salvar();render();aviso('Backup restaurado.');}},'Substituir meus dados'),h('button',{class:'btn sm',onclick:()=>{pendente=null;render();}},'Cancelar'))));
   el.append(box);
   const st=persist.db?'Armazenamento do navegador (IndexedDB)':persist.ls?'Armazenamento do navegador (localStorage)':'Sem armazenamento: dados só durante esta visita';
