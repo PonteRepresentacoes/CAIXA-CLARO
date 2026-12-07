@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M48.9%2017.9A22%2022%200%201%200%2048.9%2046.1%22%20fill%3D%22none%22%20stroke%3D%22%233b3fd0%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2232%22%20r%3D%225%22%20fill%3D%22%236f7bff%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#3b3fd0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caixa Claro">
 <title>Caixa Claro</title>
 <style>
 :root{
@@ -854,5 +860,6 @@ function mesInicial(){ const mk=mesDe(hojeISO()); if(S.lanc.length&&!S.lanc.some
 (async function(){ const e=await carregarEstado(); if(e&&Array.isArray(e.contas)&&e.contas.length){ S=e; S.titulos=S.titulos||[]; S.regras=S.regras||[]; S.ultImport=S.ultImport||[]; mesInicial(); } render(); })();
 </script>
 
+<script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 </body>
 </html>
